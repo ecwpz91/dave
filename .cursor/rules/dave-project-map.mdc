@@ -1,0 +1,35 @@
+---
+description: Project structure, technology stack, service boundaries, and global guidelines for D.A.V.E. Suite
+globs: **/*
+alwaysApply: true
+---
+
+# D.A.V.E. Suite Project Map
+
+This is a monorepo containing a full RAG-based AI assistant for D.A.V.E. (Digital Assistance Verified Engine).
+
+## Project Structure
+- `/frontend`: Angular 20 client application (UI/UX and WebSocket communication).
+- `/backend`: Quarkus (Java 25) API (LangChain4j RAG logic, WebSocket handlers, document knowledge base).
+- `/database`: PostgreSQL 16 container configurations and pgvector/PDF ingestion scripts.
+- `.deploy/k8s`: Kubernetes/OpenShift manifests and Kustomize roots for the full suite (database, backend, frontend).
+- `.deploy/localhost`: `Makefile` + `compose.yaml` to build/push/run local containers; images use `quay.io/ecwpz91/dave-{ui,api,db}:latest` (no localhost retag). Invoke with `make -C .deploy/localhost`.
+
+## Global Guidelines
+
+### Internal Communication
+- The Frontend connects to the Backend via WebSockets at `/api/chat/ws`.
+
+### Service Boundaries & Tech Stack
+- **Frontend**: Angular 20 / TypeScript / RxJS (Node.js 22+).
+- **Backend**: Java 25 / Quarkus / LangChain4j.
+- Strictly respect service boundaries: Never suggest Java code for the frontend or TypeScript for the backend.
+
+### Deployment & Build Rules
+- Cluster resources live exclusively under `.deploy/k8s/` and are applied with Kustomize (`kubectl apply -k` / `oc apply -k`).
+- Do not create or suggest per-service deployment shell scripts.
+- Container build steps must be documented in each service’s `README.md` (`backend/`, `frontend/`, `database/`).
+- Refer to `.deploy/k8s/registry-pull-secret.yaml` for shared registry pull secret structure.
+
+### Sub-directory Context
+- When operating inside individual sub-directories (`/frontend`, `/backend`, `/database`), adhere to local `.cursorrules` or service-level MDC files for language- and framework-specific constraints.

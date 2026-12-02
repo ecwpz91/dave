@@ -1,0 +1,19 @@
+# Base image: RHEL 10 PostgreSQL 18 from Red Hat Registry
+FROM registry.redhat.io/rhel10/postgresql-18:latest
+
+# Run as root so copied startup hooks land on system paths
+USER 0
+
+# Copy the build context 'root' directory onto the container's root filesystem
+COPY root /
+
+# Vector ingest (pgvector + PDF loaders): root/usr/share/container-scripts/postgresql/ (ingest-common.sh, start/*)
+
+# Install Red Hat pgvector for PostgreSQL 18 and PDF text extraction tools
+RUN dnf update -y && \
+    dnf install -y postgresql18-pgvector poppler-utils \
+        --setopt=tsflags=nodocs && \
+    dnf clean all
+
+# Revert to the default user (UID 26 / postgres) defined by the base image
+USER 26

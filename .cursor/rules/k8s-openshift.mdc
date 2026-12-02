@@ -1,0 +1,24 @@
+---
+description: Deployment standards, secrets management, and cluster configuration for Kubernetes and OpenShift manifests
+globs: .deploy/k8s/**/*
+alwaysApply: false
+---
+
+# OpenShift / Kubernetes Configuration (Suite-wide)
+
+## Configuration & Defaults Strategy
+- **Defaults First**: Keep application defaults in source control or built into container images (e.g., Quarkus `application.properties`, Angular `src/assets/config.json`, PostgreSQL scripts in `database/root/` including `postgresql-ingest.env`).
+- **Avoid Duplication**: Do not maintain full copies of default properties inside `ConfigMap` resources.
+
+## ConfigMaps vs. Environment Variables
+- Prefer explicit `env` variables directly in Deployment manifests for a handful of dynamic values (e.g., CORS, JDBC URL, `POSTGRESQL_*`, public API URLs).
+- Use a `ConfigMap` only when small, non-secret file-shaped configurations are required (e.g., mounting a minimal `config.json` for the frontend). Do not create `ConfigMaps` to duplicate backend properties files.
+
+## Secrets Management
+- Use Kubernetes/OpenShift `Secret` resources paired with `env.valueFrom.secretKeyRef` (or equivalent volume mounts).
+- **No Production Credentials**: Never commit real credentials. Use clear placeholders (e.g., `CHANGE_ME`) in example manifests.
+- **Shared Pull Secrets**: Registry pull secrets (`kubernetes.io/dockerconfigjson`, e.g., named `quayio`) are shared across services. Define them once under `.deploy/k8s/registry-pull-secret.yaml`; do not duplicate them in individual service `secret.yaml` manifests.
+
+## Cross-Service Alignment
+- **Database Alignment**: DB name, user, and JDBC connection settings in `/backend` manifests must match `.deploy/k8s/database` (Service: `dave-db-service`, Secret: `dave-db-secret`).
+- **Routing & CORS**: Frontend `apiUrl` must match the API Route accessible by the browser. Backend CORS configuration must explicitly allow the UI Route origin.

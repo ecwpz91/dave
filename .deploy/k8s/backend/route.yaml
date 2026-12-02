@@ -1,0 +1,21 @@
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: dave-api-route
+  labels:
+    app: dave-api
+  annotations:
+    # timeout = HAProxy "timeout server" (HTTP / pre-upgrade).
+    # timeout-tunnel = WebSocket idle tunnel on edge/reencrypt routes — required so
+    # chat stays open while the API blocks on slow MaaS. Keep >= OPENAI_TIMEOUT.
+    haproxy.router.openshift.io/timeout: 120s
+    haproxy.router.openshift.io/timeout-tunnel: 2h
+spec:
+  to:
+    kind: Service
+    name: dave-api-service
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

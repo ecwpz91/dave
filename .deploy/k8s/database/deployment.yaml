@@ -1,0 +1,98 @@
+kind: Deployment
+apiVersion: apps/v1
+metadata:
+  name: dave-db-deployment
+  labels:
+    app: dave-db
+    app.kubernetes.io/component: database
+    app.kubernetes.io/instance: production
+    app.kubernetes.io/name: dave
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dave-db
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: dave-db
+        app.kubernetes.io/instance: production
+        app.kubernetes.io/name: dave
+    spec:
+      volumes:
+        - name: pgdata
+          persistentVolumeClaim:
+            claimName: dave-db-pgdata
+        - name: ingest-data
+          persistentVolumeClaim:
+            claimName: dave-db-ingest-data
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 128Mi
+      containers:
+        - name: database
+          image: quay.io/ecwpz91/dave-db:latest
+          ports:
+            - containerPort: 5432
+              protocol: TCP
+          env:
+            # RHEL PostgreSQL image (sclorg) + ingest hooks — non-secret identity (must match backend QUARKUS_DATASOURCE_*).
+            - name: POSTGRESQL_USER
+              value: 'dave'
+            - name: POSTGRESQL_DATABASE
+              value: 'dave'
+            - name: INGEST_DATA_DIR
+              value: '/opt/app-root/src/data'
+            # Override only if your embedding model dimension differs from image default (postgresql-ingest.env).
+            - name: INGEST_EMBEDDING_DIMS
+              value: '384'
+            - name: POSTGRESQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dave-db-secret
+                  key: postgresql-password
+            - name: POSTGRESQL_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dave-db-secret
+                  key: postgresql-admin-password
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/pgsql/data
+            - name: ingest-data
+              mountPath: /opt/app-root/src/data
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            limits:
+              cpu: "2"
+              memory: 2Gi
+            requests:
+              cpu: 250m
+              memory: 512Mi
+          livenessProbe:
+            tcpSocket:
+              port: 5432
+            initialDelaySeconds: 60
+            timeoutSeconds: 5
+            periodSeconds: 20
+            successThreshold: 1
+            failureThreshold: 6
+          readinessProbe:
+            exec:
+              command:
+                - /bin/bash
+                - -lc
+                - pg_isready -U "$POSTGRESQL_USER" -d "$POSTGRESQL_DATABASE" -h 127.0.0.1 -p 5432
+            initialDelaySeconds: 20
+            timeoutSeconds: 5
+            periodSeconds: 10
+            successThreshold: 1
+            failureThreshold: 6
+          imagePullPolicy: Always
+      imagePullSecrets:
+        - name: quayio
+      restartPolicy: Always

@@ -1,0 +1,37 @@
+####
+# Quarkus image on Red Hat Hardened OpenJDK 25 (Project Hummingbird).
+#
+# Uses hi/openjdk:25 (not :25-runtime). The AllMiniLm ONNX embedding model needs
+# libstdc++, which the distroless runtime image does not ship.
+#
+# Before building the container image run:
+#
+# ./mvnw clean package -DskipTests
+#
+# Then, build the image with:
+#
+# podman build -f Containerfile -t quay.io/ecwpz91/dave-api:latest .
+#
+####
+
+FROM registry.access.redhat.com/hi/openjdk:25
+
+WORKDIR /work
+
+# Layer libs separately so app-only rebuilds stay cache-friendly.
+# Group 0 keeps the layers readable under OpenShift's arbitrary non-root UIDs.
+COPY --chown=65532:0 target/quarkus-app/lib/ /work/lib/
+COPY --chown=65532:0 target/quarkus-app/*.jar /work/
+COPY --chown=65532:0 target/quarkus-app/app/ /work/app/
+COPY --chown=65532:0 target/quarkus-app/quarkus/ /work/quarkus/
+
+# Easy RAG knowledge base (relative path from WORKDIR)
+COPY --chown=65532:0 knowledge-base/ /work/knowledge-base/
+
+EXPOSE 8081
+USER 65532
+
+# JVM picks these up without relying on a launch script.
+ENV JAVA_TOOL_OPTIONS="-Dquarkus.http.host=0.0.0.0 -Djava.util.logging.manager=org.jboss.logmanager.LogManager"
+
+ENTRYPOINT ["java", "-jar", "/work/quarkus-run.jar"]

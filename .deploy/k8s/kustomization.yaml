@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Full D.A.V.E. suite. Apply with:
+#   kubectl apply -k .deploy/k8s
+#   oc apply -k .deploy/k8s
+#
+# Order listed here is documentation only; the API server reconciles
+# dependencies. Prefer applying database first when bootstrapping secrets/PVCs
+# by hand: kubectl apply -k .deploy/k8s/database
+resources:
+  - database
+  - backend
+  - frontend

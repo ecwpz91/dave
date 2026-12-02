@@ -1,0 +1,36 @@
+# IDEs and editors
+.idea/
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+.quarkus/
+
+# Visual Studio Code
+.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.history/*
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Personal files. Never commit.
+**/application.properties.local
+**/application-local.properties
+*.local.properties
+.env
+.env.*
+!.env.example
+
+# Ignore all files in the .bench directory
+.bench/
+
+# Cluster-specific host, ingress, and scheduling. Never commit.
+.deploy/local/

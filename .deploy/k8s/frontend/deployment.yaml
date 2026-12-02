@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dave-ui-deployment
+  labels:
+    app: dave-ui
+    app.kubernetes.io/component: frontend
+    app.kubernetes.io/instance: production
+    app.kubernetes.io/name: dave
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dave-ui
+  template:
+    metadata:
+      labels:
+        app: dave-ui
+        app.kubernetes.io/instance: production
+        app.kubernetes.io/name: dave
+    spec:
+      volumes:
+        - name: frontend-config
+          configMap:
+            name: dave-ui-config
+            items:
+              - key: config.json
+                path: config.json
+      containers:
+        - name: frontend
+          image: 'quay.io/ecwpz91/dave-ui:latest'
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+          volumeMounts:
+            - name: frontend-config
+              readOnly: true
+              mountPath: /usr/share/nginx/html/assets/config.json
+              subPath: config.json
+          resources:
+            limits:
+              cpu: "200m"
+              memory: "256Mi"
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 1
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 1
+            failureThreshold: 3
+          imagePullPolicy: Always
+      imagePullSecrets:
+        - name: quayio

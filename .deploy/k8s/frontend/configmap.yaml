@@ -1,0 +1,12 @@
+kind: ConfigMap
+apiVersion: v1
+metadata:
+  name: dave-ui-config
+data:
+  # Public API base URL for the browser (REST + WebSocket derived in config.service.ts).
+  # Replace with your dave-api Route URL (HTTPS).
+  # Full schema defaults are compiled into the app; override only what you need (apiUrl, agencyName, theme, content, …).
+  config.json: |
+    {
+      "apiUrl": "https://dave-api-placeholder.example.com"
+    }

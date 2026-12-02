@@ -1,0 +1,75 @@
+# Local D.A.V.E. stack for Podman or Docker Compose.
+# Build images first: `make -C .deploy/localhost build`
+# (tags match quay.io/ecwpz91/* used on cluster).
+# Copy `.env.example` → `.env` in this directory and set OPENAI_API_KEY before `make up`.
+
+name: dave
+
+services:
+  dave-db:
+    image: quay.io/ecwpz91/dave-db:latest
+    container_name: dave-db
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRESQL_USER: dave
+      POSTGRESQL_PASSWORD: ${POSTGRESQL_PASSWORD:-secret}
+      POSTGRESQL_DATABASE: dave
+      POSTGRESQL_ADMIN_PASSWORD: ${POSTGRESQL_ADMIN_PASSWORD:-adminsecret}
+      INGEST_DATA_DIR: /opt/app-root/src/data
+      INGEST_EMBEDDING_DIMS: "384"
+    # Rootless Podman: postgres needs a writable /tmp for socket lock files.
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=128m
+    volumes:
+      - dave-db-pgdata:/var/lib/pgsql/data
+      # Sample PDFs for ingest experiments (SELinux: :Z for Podman on Fedora).
+      - ../../database/testdata:/opt/app-root/src/data:Z
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U \"$$POSTGRESQL_USER\" -d \"$$POSTGRESQL_DATABASE\" -h 127.0.0.1 -p 5432",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  dave-api:
+    image: quay.io/ecwpz91/dave-api:latest
+    container_name: dave-api
+    ports:
+      - "8081:8081"
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-dummy}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-4o-mini}
+      OPENAI_TIMEOUT: ${OPENAI_TIMEOUT:-120s}
+      OPENAI_CHAT_MODEL_MAX_TOKENS: ${OPENAI_CHAT_MODEL_MAX_TOKENS:-2048}
+      DAVE_RAG_EMBEDDING_STORE: pgvector
+      QUARKUS_DATASOURCE_ACTIVE: "true"
+      QUARKUS_DATASOURCE_USERNAME: dave
+      # Keep in sync with POSTGRESQL_PASSWORD (see .env.example).
+      QUARKUS_DATASOURCE_PASSWORD: ${QUARKUS_DATASOURCE_PASSWORD:-secret}
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://dave-db:5432/dave
+      # Browser hits the UI on :8080 (container) or :4200 (npm start).
+      QUARKUS_HTTP_CORS_ORIGINS: http://localhost:8080,http://localhost:4200
+    depends_on:
+      dave-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  dave-ui:
+    image: quay.io/ecwpz91/dave-ui:latest
+    container_name: dave-ui
+    ports:
+      - "8080:8080"
+    # Browser-side apiUrl stays http://localhost:8081 (frontend/src/assets/config.json).
+    depends_on:
+      - dave-api
+    restart: unless-stopped
+
+volumes:
+  dave-db-pgdata:

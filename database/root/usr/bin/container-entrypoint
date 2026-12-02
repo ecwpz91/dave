@@ -1,0 +1,8 @@
+#!/bin/bash
+# Merge optional defaults for pgvector/ingest, then run the base image CMD (e.g. run-postgresql).
+
+set -a
+[[ -f /opt/app-root/etc/postgresql-ingest.env ]] && . /opt/app-root/etc/postgresql-ingest.env
+set +a
+
+exec "$@"

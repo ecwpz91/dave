@@ -1,0 +1,204 @@
+<div class="app-container">
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <header class="header">
+    <div class="container">
+      <div class="utility-menu">
+        <ul>
+          @for (link of cfg.content.utilityLinks; track link.href) {
+            <li><a [href]="link.href">{{ link.label }}</a></li>
+          }
+        </ul>
+        @if (cfg.content.showSiteSearch) {
+          <div class="search-box">
+            <input
+              type="text"
+              [placeholder]="cfg.content.searchPlaceholder ?? 'Search'"
+              class="search-input"
+              [attr.aria-label]="cfg.content.searchPlaceholder ?? 'Search this site'">
+            <button type="submit" class="search-submit">{{ cfg.content.searchSubmitLabel ?? 'Submit' }}</button>
+          </div>
+        }
+      </div>
+
+      <div class="header-content">
+        <div class="logo">
+          <div class="logo-background">
+            <img [src]="cfg.logoUrl" [alt]="cfg.logoAlt" class="logo-img">
+          </div>
+          <div class="logo-text">
+            <h1>{{ cfg.agencyName }}</h1>
+            @if (cfg.agencyShortName) {
+              <h3>{{ cfg.agencyShortName }}</h3>
+            }
+            @if (cfg.agencyTagline) {
+              <span class="agency-tagline">{{ cfg.agencyTagline }}</span>
+            }
+          </div>
+        </div>
+        <nav class="main-nav" aria-label="Primary">
+          <ul>
+            @for (item of cfg.content.navItems; track item.label) {
+              <li class="nav-item">
+                <a [href]="item.href" (click)="onNavClick($event, item)">{{ item.label }}</a>
+                @if (item.children?.length) {
+                  <div class="nav-dropdown">
+                    @for (child of item.children; track child.label) {
+                      <a [href]="child.href" (click)="onNavClick($event, child)">{{ child.label }}</a>
+                    }
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero" id="main-content">
+    <div class="container">
+      <div class="hero-content">
+        <h1 class="hero-title">{{ cfg.content.hero.title }}</h1>
+        <div class="hero-actions">
+          @for (action of cfg.content.hero.quickActions; track $index) {
+            @if (action.action === 'openChat') {
+              <button type="button" class="hero-btn" (click)="toggleChat()">
+                <i [class]="iconClass(action.icon)"></i>
+                {{ action.label }}
+              </button>
+            } @else {
+              <a class="hero-btn" [href]="action.href ?? '#'">
+                <i [class]="iconClass(action.icon)"></i>
+                {{ action.label }}
+              </a>
+            }
+          }
+        </div>
+        @if (cfg.content.hero.loginPrompt) {
+          <div class="hero-login">
+            <p>
+              {{ cfg.content.hero.loginPrompt }}
+              @if (cfg.content.hero.loginLinkText && cfg.content.hero.loginHref) {
+                <a [href]="cfg.content.hero.loginHref">{{ cfg.content.hero.loginLinkText }}</a>
+              }
+            </p>
+          </div>
+        }
+      </div>
+    </div>
+  </section>
+
+  <main class="main-content">
+    <div class="container">
+      <section class="popular-services">
+        <h2>{{ cfg.content.popularServices.title }}</h2>
+        <p class="section-subtitle">{{ cfg.content.popularServices.subtitle }}</p>
+
+        <div class="services-grid">
+          @for (card of cfg.content.popularServices.cards; track card.title) {
+            <div class="service-card">
+              <div class="service-icon">
+                <i [class]="iconClass(card.icon)"></i>
+              </div>
+              <h3>{{ card.title }}</h3>
+              <p>{{ card.description }}</p>
+              <a [href]="card.href" class="service-link">{{ card.linkLabel }}</a>
+            </div>
+          }
+        </div>
+      </section>
+
+      <section class="how-do-i">
+        <h2>{{ cfg.content.howDoI.title }}</h2>
+        <p class="section-subtitle">{{ cfg.content.howDoI.subtitle }}</p>
+
+        <div class="faq-grid">
+          @for (item of cfg.content.howDoI.items; track item.title) {
+            <div class="faq-item">
+              <h4>{{ item.title }}</h4>
+              <p>{{ item.description }}</p>
+              <a [href]="item.href" class="faq-link">{{ item.linkLabel }}</a>
+            </div>
+          }
+        </div>
+      </section>
+
+      @if (cfg.content.showNewsSection && cfg.content.news.items.length) {
+        <section class="news-section">
+          <h2>{{ cfg.content.news.title }}</h2>
+          <div class="news-grid">
+            @for (article of cfg.content.news.items; track article.title) {
+              <div class="news-item">
+                <div class="news-date">{{ article.date }}</div>
+                <h4>{{ article.title }}</h4>
+                <p>{{ article.excerpt }}</p>
+                <a [href]="article.href" class="news-link">Read more</a>
+              </div>
+            }
+          </div>
+          @if (cfg.content.news.moreLabel && cfg.content.news.moreHref) {
+            <div class="news-more">
+              <a [href]="cfg.content.news.moreHref" class="btn btn-outline">{{ cfg.content.news.moreLabel }}</a>
+            </div>
+          }
+        </section>
+      }
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-content">
+        @for (col of cfg.content.footer.columns; track col.title) {
+          <div class="footer-section">
+            <h4>{{ col.title }}</h4>
+            @if (col.links?.length) {
+              <ul>
+                @for (link of col.links; track link.href) {
+                  <li><a [href]="link.href">{{ link.label }}</a></li>
+                }
+              </ul>
+            }
+            @if (col.social) {
+              <div class="social-links">
+                <a href="#" class="social-link" aria-label="Facebook"><i class="fab fa-facebook"></i></a>
+                <a href="#" class="social-link" aria-label="X"><i class="fab fa-twitter"></i></a>
+                <a href="#" class="social-link" aria-label="LinkedIn"><i class="fab fa-linkedin"></i></a>
+                <a href="#" class="social-link" aria-label="YouTube"><i class="fab fa-youtube"></i></a>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="footer-bottom">
+        <p>{{ cfg.content.footer.tagline }}</p>
+        <p>
+          &copy; {{ cfg.content.footer.copyrightYear ?? currentYear }}
+          @if (cfg.content.footer.copyrightName) {
+            {{ cfg.content.footer.copyrightName }}.
+          }
+          @if (cfg.content.footer.privacyHref && cfg.content.footer.privacyLabel) {
+            <a [href]="cfg.content.footer.privacyHref">{{ cfg.content.footer.privacyLabel }}</a>
+          }
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <app-chatbot
+    [isOpen]="isChatOpen()"
+    (toggleChat)="toggleChat()">
+  </app-chatbot>
+
+  <button
+    type="button"
+    class="chat-toggle-btn"
+    (click)="toggleChat()"
+    [class.active]="isChatOpen()"
+    [attr.aria-expanded]="isChatOpen()"
+    [attr.aria-label]="isChatOpen() ? 'Close chat' : 'Open chat with ' + cfg.assistantName">
+    <i class="fas fa-comments"></i>
+  </button>
+</div>

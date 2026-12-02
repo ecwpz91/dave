@@ -1,0 +1,7 @@
+.debug-postgres-logs-*
+root/tmp/*
+root/opt/app-root/src/data/*
+**/testdata/
+.*image-id*
+/pagila*.rpm
+/postgresql-container-pagila.sql

@@ -1,0 +1,23 @@
+---
+description: Quarkus Java API rules, LangChain4j RAG integration, and WebSocket configuration
+globs: backend/**/*
+alwaysApply: false
+---
+
+# D.A.V.E. Backend Rules
+
+Focus: Java 25+, Quarkus, and LangChain4j RAG integration.
+
+## Tech Stack
+- **Framework:** Quarkus 3.40 LTS (Java 25)
+- **AI Integration:** LangChain4j (`RegisterAiService`)
+- **Communication:** WebSockets Next
+
+## Coding Standards
+- Use **Constructor Injection** over `@Inject` where possible to improve testability.
+- Use 'Signal' patterns where applicable, but primarily stick to standard Quarkus reactive or blocking patterns.
+- AI responses must adhere strictly to the `SystemMessage` constraints defined in `RagChatService.java`.
+
+## RAG Knowledge Base & Formatting
+- Ingested documents are located in `knowledge-base/`.
+- Format AI output in Markdown to maintain client-side compatibility with the Angular `MarkdownPipe`.

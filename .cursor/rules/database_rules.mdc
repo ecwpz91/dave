@@ -1,0 +1,34 @@
+---
+description: PostgreSQL 16 container rules, pgvector setup, and runtime document ingestion
+globs: database/**/*
+alwaysApply: false
+---
+
+# Database / PostgreSQL Container Rules (dave-database)
+
+Focus: PostgreSQL 16, pgvector, and runtime document ingest into a vector store.
+
+## Local Dev Naming (DAVE suite)
+- **Image:** `quay.io/ecwpz91/dave-db:latest` (same tag locally and on cluster; override with `REGISTRY=` / `TAG=` via `.deploy/localhost/Makefile`).
+- **Container:** `--name dave-db` (override with `CONTAINER_NAME=`) so **dave-api** can use hostname `dave-db` on a shared Compose network, or `localhost:5432` with `-p 5432:5432`.
+- **dave-ui** (frontend container) talks to **dave-api** only; DB credentials live in API config pointing at `dave-db` / `localhost`.
+
+## Tech Stack
+- **Database:** PostgreSQL 16
+- **Vector Search:** pgvector extension
+- **Ingest:** PDF text extraction; extensible to more file types under `INGEST_DATA_DIR`.
+
+## Key Paths & Configuration Files
+- `root/opt/app-root/src/postgresql-cfg/00-unix-socket.conf` — `unix_socket_directories = '/var/run/postgresql'` only (matches RHEL packaging; avoids `/tmp` socket locks that break **rootless Podman** locally). **Keep in production** — valid on OpenShift, no separate prod file needed.
+- `root/usr/share/container-scripts/postgresql/ingest-common.sh` — shared helpers (`ingest_ensure_vector_extension`, PDF ingest, `INGEST_*` env vars).
+- `root/usr/share/container-scripts/postgresql/start/` — lifecycle hooks (`01-vector-extension.sh`, `02-dataloader-pdf.sh`).
+- `root/opt/app-root/etc/postgresql-ingest.env` — optional defaults merged at container entry.
+- **Schema:** `documents` table (`filename UNIQUE`, `content`, `embedding`); tune `INGEST_EMBEDDING_DIMS` for real embeddings.
+
+## Cluster (`.deploy/k8s/database/`)
+- **Non-secret runtime**: `POSTGRESQL_USER`, `POSTGRESQL_DATABASE`, `INGEST_DATA_DIR`, and `INGEST_EMBEDDING_DIMS` are set with explicit `env` on `deployment.yaml`. Passwords come from `secret.yaml` via `POSTGRESQL_PASSWORD` and `POSTGRESQL_ADMIN_PASSWORD`.
+- **Alignment**: `POSTGRESQL_USER` / database name must match backend `QUARKUS_DATASOURCE_*` and the `dave-db-service` JDBC URL. `INGEST_EMBEDDING_DIMS` must match the embedding model and `quarkus.langchain4j.pgvector.dimension` (384 for AllMiniLmL6V2).
+- **Build docs**: Container build and local `podman run` steps live in `database/README.md` (no `build-container.sh` / deploy shell scripts).
+
+## Constraints & Notes
+- Default embedding dimension targets **384** (AllMiniLmL6V2); keep schema and backend pgvector dimension in sync.

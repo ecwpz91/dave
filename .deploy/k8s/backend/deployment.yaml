@@ -1,0 +1,97 @@
+kind: Deployment
+apiVersion: apps/v1
+metadata:
+  # Renamed to be generic
+  name: dave-api-deployment
+  labels:
+    app: dave-api
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/instance: production
+    app.kubernetes.io/name: dave
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dave-api
+  template:
+    metadata:
+      labels:
+        app: dave-api
+        app.kubernetes.io/instance: production
+        app.kubernetes.io/name: dave
+    spec:
+      containers:
+        - name: backend
+          image: 'quay.io/ecwpz91/dave-api:latest'
+          ports:
+            - containerPort: 8081
+              protocol: TCP
+          env:
+            # Non-secret cluster wiring. Defaults in application.properties; these env vars override.
+            #
+            # MaaS / OpenAI-compatible API gateway: set the gateway base URL and the model name your
+            # gateway exposes (often different from a raw model id). OPENAI_API_KEY must work with this endpoint.
+            # Names must match the ${ENV:...} placeholders in application.properties (not Quarkus-native keys).
+            - name: OPENAI_BASE_URL
+              value: 'https://your-maas-api-gateway.example.com/v1'
+            - name: OPENAI_CHAT_MODEL
+              value: 'your-gateway-model-name'
+            # Optional: OPENAI_CHAT_MODEL_TEMPERATURE, OPENAI_CHAT_MODEL_MAX_TOKENS, OPENAI_TIMEOUT,
+            # DAVE_WELCOME_TOPIC, DAVE_HELPDESK_PHONE, DAVE_WEBSITE_URL, QUARKUS_HTTP_PORT
+            #
+            # In-memory embeddings only: set DAVE_RAG_EMBEDDING_STORE=memory, QUARKUS_DATASOURCE_ACTIVE=false.
+            # - name: DAVE_RAG_EMBEDDING_STORE
+            #   value: 'memory'
+            # - name: QUARKUS_DATASOURCE_ACTIVE
+            #   value: 'false'
+            - name: DAVE_RAG_EMBEDDING_STORE
+              value: 'pgvector'
+            - name: QUARKUS_DATASOURCE_ACTIVE
+              value: 'true'
+            - name: QUARKUS_HTTP_CORS_ORIGINS
+              value: 'http://localhost:4200,https://dave-ui-placeholder.example.com'
+            - name: QUARKUS_DATASOURCE_USERNAME
+              value: 'dave'
+            - name: QUARKUS_DATASOURCE_JDBC_URL
+              value: 'jdbc:postgresql://dave-db-service:5432/dave'
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ai-model-secret
+                  key: api-key
+            - name: QUARKUS_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dave-db-secret
+                  key: postgresql-password
+          resources:
+            limits:
+              cpu: '2'
+              memory: 2Gi
+            requests:
+              cpu: 250m
+              memory: 1Gi
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8081
+              scheme: HTTP
+            initialDelaySeconds: 30
+            timeoutSeconds: 1
+            periodSeconds: 10
+            successThreshold: 1
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8081
+              scheme: HTTP
+            initialDelaySeconds: 10
+            timeoutSeconds: 1
+            periodSeconds: 5
+            successThreshold: 1
+            failureThreshold: 3
+          imagePullPolicy: Always
+      imagePullSecrets:
+        - name: quayio
+      restartPolicy: Always

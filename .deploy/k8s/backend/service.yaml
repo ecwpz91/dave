@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: dave-api-service
+  labels:
+    app: dave-api
+spec:
+  ports:
+  - port: 8080
+    targetPort: 8081 # Application runs on 8081 inside the container
+    protocol: TCP
+    name: http
+  selector:
+    app: dave-api
+  type: ClusterIP

@@ -1,0 +1,110 @@
+<div class="chatbot-container" [class.open]="isOpen" [class.large-size]="isLargeSize()" (transitionend)="onChatbotOpen()">
+  <div class="chatbot-header">
+    <div class="chatbot-title">
+      <i class="fas fa-robot" aria-hidden="true"></i>
+      <div class="chatbot-title-text">
+        <span class="chatbot-name">{{ uiConfig.assistantName }}</span>
+        @if (uiConfig.assistantSubtitle) {
+          <span class="chatbot-subtitle">{{ uiConfig.assistantSubtitle }}</span>
+        }
+      </div>
+      <span class="connection-status" [class.connected]="isConnected()" [class.disconnected]="!isConnected()">
+        <i class="fas fa-circle"></i>
+      </span>
+    </div>
+    <div class="header-actions">
+      <button
+        class="resize-toggle"
+        (click)="toggleSize()"
+        [title]="isLargeSize() ? 'Make smaller' : 'Make larger'">
+        <i class="fas" [class.fa-compress]="isLargeSize()" [class.fa-expand]="!isLargeSize()"></i>
+      </button>
+      @if (!isConnected()) {
+        <button class="reconnect-btn" (click)="reconnect()" title="Reconnect">
+          <i class="fas fa-sync-alt"></i>
+        </button>
+      }
+      <button class="clear-btn" (click)="clearConversation()" title="Clear conversation">
+        <i class="fas fa-trash"></i>
+      </button>
+      <button class="close-btn" (click)="closeChatbot()">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+  </div>
+
+  <div class="chatbot-messages" #messagesContainer>
+    @for (message of messages(); track message.id) {
+      <div
+        class="message"
+        [class.user-message]="message.sender === 'user'"
+        [class.bot-message]="message.sender === 'bot'">
+
+        @if (message.sender === 'bot') {
+          <div class="message-avatar">
+            <i class="fas fa-robot"></i>
+          </div>
+        }
+
+        <div class="message-content">
+          <div [innerHTML]="message.content | markdown"></div>
+          <div class="message-footer">
+            <span class="message-time">
+              {{ message.timestamp | date:'short' }}
+            </span>
+            @if (message.sender === 'bot') {
+              <button
+                class="copy-btn"
+                (click)="copyMessage(message.content)"
+                title="Copy message">
+                <i class="fas fa-copy"></i>
+              </button>
+            }
+          </div>
+        </div>
+
+        @if (message.sender === 'user') {
+          <div class="message-avatar">
+            <i class="fas fa-user"></i>
+          </div>
+        }
+      </div>
+    }
+
+    @if (isLoading()) {
+      <div class="message bot-message">
+        <div class="message-avatar">
+          <i class="fas fa-robot"></i>
+        </div>
+        <div class="message-content">
+          <div class="typing-indicator">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+
+  <div class="chatbot-input">
+    <div class="input-group">
+      <textarea
+        #messageInput
+        [ngModel]="currentMessage()"
+        (ngModelChange)="currentMessage.set($event)"
+        (keypress)="onKeyPress($event)"
+        [placeholder]="uiConfig.chatPlaceholder"
+        rows="2"
+        class="message-input"
+        [disabled]="isLoading() || !isConnected()">
+      </textarea>
+      <button
+        (click)="sendMessage()"
+        [disabled]="!currentMessage().trim() || isLoading() || !isConnected()"
+        class="send-btn">
+        <i class="fas fa-paper-plane"></i>
+      </button>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,29 @@
+---
+description: Angular 20 client application standards, signal state management, UI patterns, and web socket communication
+globs: frontend/**/*
+alwaysApply: false
+---
+
+# D.A.V.E. Frontend Rules
+
+Focus: Angular 20, TypeScript, and Signal-based State Management.
+
+## Tech Stack
+- **Framework:** Angular 20 (Standalone Components)
+- **Runtime:** Node.js 22+
+- **State Management:** Angular Signals in `ChatStateService`
+- **Styling:** SCSS with BEM-ish naming conventions
+
+## UI Patterns & Accessibility
+- Maintain the "Citizen Services Portal" branding (Navy/Blue color scheme).
+- Use `MarkdownPipe` for rendering all AI responses.
+- Ensure high accessibility compliance (ARIA labels and skip-links).
+
+## Communication
+- Use `WebSocketChatService` for real-time interactions with the backend API.
+- Pull all dynamic environment variables from `environment.ts` or runtime `config.json`.
+
+## Dependency Management & Constraints
+- Fixed high-severity vulnerabilities via overrides (`glob ^13`, `ajv ^8`, etc.).
+- Do not downgrade Angular packages below `20.3.34`.
+- Always use `--legacy-peer-deps` for package installs due to strict version constraints.

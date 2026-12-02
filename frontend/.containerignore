@@ -1,0 +1,40 @@
+# Build artifacts (keep target/ for Containerfile)
+# target/ - commented out since Containerfile needs the built JAR
+# *.jar - commented out since Containerfile needs the built JAR
+*.war
+
+# IDE files
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Git
+.git/
+.gitignore
+
+# Documentation
+README.md
+*.md
+
+# Container files
+Containerfile
+.containerignore
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
+*.temp
+
+# Node modules (if any)
+node_modules/
+
+# Maven wrapper jar (we copy it separately)
+.mvn/wrapper/maven-wrapper.jar

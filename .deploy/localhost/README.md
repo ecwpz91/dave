@@ -12,11 +12,18 @@ Cluster manifests stay under [`.deploy/k8s/`](../k8s/). Per-service image detail
 | `compose.yaml` | `dave-db`, `dave-api`, and `dave-ui` on ports **5432**, **8081**, and **8080**. |
 | `.env.example` | Copy to `.env` in this directory (gitignored). Compose reads it from here. |
 
-`compose.yaml` bind-mounts `database/testdata/` into the database container for local PDF ingest.
+`compose.yaml` bind-mounts `database/testdata/` at the database ingest path. To load more PDFs after the stack is up, see [Reload PDFs into the local database](#reload-pdfs-into-the-local-database).
 
 ## Prerequisites
 
 - Podman or Docker with Compose (`CONTAINER_ENGINE=docker` if you are not using Podman).
+- Rootless Podman: `podman compose` hands the stack to Docker Compose, which talks to the user API socket at `unix:///run/user/$(id -u)/podman/podman.sock`. Start that socket before `make up`, or Compose exits with `connect: no such file or directory`:
+
+  ```bash
+  systemctl --user start podman.socket
+  ```
+
+  To start it at login: `systemctl --user enable --now podman.socket`.
 - `podman login registry.redhat.io` before building **dave-db** (RHEL PostgreSQL base image).
 - Java 25 for the backend package step. The repo includes `backend/mvnw`.
 - An OpenAI-compatible API key in `.env` for real chat responses.
@@ -26,6 +33,7 @@ Cluster manifests stay under [`.deploy/k8s/`](../k8s/). Per-service image detail
 From the **repo root**:
 
 ```bash
+systemctl --user start podman.socket                       # rootless Podman; skip with Docker
 cp .deploy/localhost/.env.example .deploy/localhost/.env   # set OPENAI_API_KEY
 make -C .deploy/localhost build
 make -C .deploy/localhost up
@@ -34,6 +42,7 @@ make -C .deploy/localhost up
 Or from **this directory**:
 
 ```bash
+systemctl --user start podman.socket   # rootless Podman; skip with Docker
 cp .env.example .env
 make build
 make up
@@ -63,6 +72,85 @@ make -C .deploy/localhost build REGISTRY=quay.io/other TAG=dev
 ```
 
 `make help` lists the same targets.
+
+## Reload PDFs into the local database
+
+This is the laptop version of the cluster [pvc-helper](../k8s/database/pvc-helper/README.md) flow. On the cluster you copy files onto the **`dave-db-ingest-data`** PVC, then start the database pod so it reads **`/opt/app-root/src/data`**. Locally that path is a bind mount of **`database/testdata/`**, so you copy PDFs on the host and recreate **dave-db**.
+
+`make up` already uses that mount, and the first boot loads whatever top-level PDFs are in `database/testdata/` at start. Use the steps below when you add or replace PDFs afterward. The named volume **`dave-db-pgdata`** stays in place; this recreates the container and keeps the existing database.
+
+Two processes run, in order:
+
+1. **dave-db** start hook. On every boot it runs `pdftotext` on top-level `*.pdf` files in **`INGEST_DATA_DIR`** (`/opt/app-root/src/data`) and upserts one row per file into **`documents`**. `filename` is unique, so a later load of the same name replaces `content`. The `embedding` column on that row is a placeholder zero vector.
+2. **dave-api** startup (`RagIngestionStartup`). It clears the embedding store, splits each `documents` row (512 characters, 50 overlap), and writes those segments into the pgvector **`embeddings`** table. Recreate the API only after the database hook has finished, or it rebuilds the store from the rows it can see at that moment.
+
+### 1. Copy PDFs into the ingest directory
+
+From the repo root. The loader reads top-level `*.pdf` files only, unless **dave-db** is started with `INGEST_PDF_RECURSIVE=true`.
+
+```bash
+cp /path/to/agency-faq.pdf database/testdata/
+```
+
+`database/testdata/` already contains sample PDFs.
+
+### 2. Recreate dave-db
+
+From **`.deploy/localhost`**:
+
+```bash
+podman compose -f compose.yaml --project-directory . up -d --force-recreate --no-deps dave-db
+```
+
+The ingest mount in `compose.yaml` looks like this:
+
+```yaml
+services:
+  dave-db:
+    environment:
+      INGEST_DATA_DIR: /opt/app-root/src/data
+      INGEST_EMBEDDING_DIMS: "384"
+    volumes:
+      - dave-db-pgdata:/var/lib/pgsql/data
+      - ../../database/testdata:/opt/app-root/src/data:Z
+```
+
+`:Z` relabels the host directory for SELinux under Podman. To load a different directory, change that second volume, then run the same recreate.
+
+Follow the hook until the PDF lines finish:
+
+```bash
+podman logs -f dave-db
+```
+
+Look for `ingest:` lines. The compose healthcheck only proves Postgres accepts connections; a large directory can still be loading after that.
+
+### 3. Recreate dave-api
+
+```bash
+podman compose -f compose.yaml --project-directory . up -d --force-recreate --no-deps dave-api
+podman logs -f dave-api
+```
+
+The API log includes `RAG startup: ingested N row(s) from documents (M text segment(s) after split)` when the chunk step finishes.
+
+### 4. Check
+
+```bash
+podman exec dave-db bash -lc \
+  'PGPASSWORD="$POSTGRESQL_PASSWORD" psql -U "$POSTGRESQL_USER" -d "$POSTGRESQL_DATABASE" -h 127.0.0.1 -c "SELECT filename, length(content) FROM documents ORDER BY id;"'
+```
+
+Open **http://localhost:8080/** after that API log line. Readiness is **http://localhost:8081/health/ready**.
+
+Removing a file from `database/testdata/` leaves its `documents` row in place. Delete that row before recreating **dave-api** when the file should drop out of the vector store:
+
+```bash
+podman exec dave-db bash -lc \
+  "PGPASSWORD=\"\$POSTGRESQL_PASSWORD\" psql -U \"\$POSTGRESQL_USER\" -d \"\$POSTGRESQL_DATABASE\" -h 127.0.0.1 -c \"DELETE FROM documents WHERE filename = 'agency-faq.pdf';\""
+```
+
+With Docker, use the same flags on `docker compose`.
 
 ## Disconnected / air-gapped local setup (Ollama)
 

@@ -31,6 +31,7 @@ help: ## Show this help
 	@printf 'D.A.V.E. container targets (engine=$(CONTAINER_ENGINE), registry=$(REGISTRY))\n\n'
 	@awk 'BEGIN {FS = ":.*## "}; /^[a-zA-Z0-9_-]+:.*## / {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 	@printf '\nImages:\n  %s\n  %s\n  %s\n' '$(UI_IMAGE)' '$(API_IMAGE)' '$(DB_IMAGE)'
+	@printf '\nAfter `make up`:\n  UI   http://localhost:8080/\n  API  http://localhost:8081/health/ready\n'
 
 ##@ Build
 
@@ -63,8 +64,9 @@ push-database: ## Push dave-db
 
 ##@ Local stack (compose)
 
-up: ## Start the full local container stack
+up: ## Start the stack (UI at http://localhost:8080/)
 	$(COMPOSE) up -d
+	@printf '\nD.A.V.E. is up.\n  UI   http://localhost:8080/\n  API  http://localhost:8081/health/ready\n'
 
 down: ## Stop the local container stack
 	$(COMPOSE) down
